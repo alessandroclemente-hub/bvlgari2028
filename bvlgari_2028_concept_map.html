@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bvlgari 2028 — Art is a Matter of Genius</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Jost:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f7f4ef;
+    --bg2: #eeebe4;
+    --ink: #1a1814;
+    --ink2: #5a5650;
+    --ink3: #9a9690;
+    --gold: #b8953a;
+    --gold-light: #e8d8a0;
+    --serif: 'Cormorant Garamond', Georgia, serif;
+    --sans: 'Jost', system-ui, sans-serif;
+
+    --c-genius:   #b8953a;
+    --c-elementi: #2d6e6e;
+    --c-serpenti: #7a3030;
+    --c-colore:   #5a3a6e;
+    --c-fortuna:  #2a4a6e;
+    --c-venezia:  #3a5a3a;
+    --c-sub:      #6a6460;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    font-family: var(--sans);
+    color: var(--ink);
+    overflow: hidden;
+  }
+
+  #header {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    padding: 20px 32px 16px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--bg2);
+    z-index: 10;
+    display: flex;
+    align-items: baseline;
+    gap: 24px;
+  }
+
+  #header h1 {
+    font-family: var(--serif);
+    font-weight: 300;
+    font-size: 22px;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+  }
+
+  #header h1 em {
+    font-style: italic;
+    color: var(--gold);
+  }
+
+  #header p {
+    font-size: 12px;
+    color: var(--ink3);
+    font-weight: 300;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  #controls {
+    position: absolute;
+    bottom: 24px;
+    left: 32px;
+    z-index: 10;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .ctrl-btn {
+    width: 36px; height: 36px;
+    border: 1px solid var(--bg2);
+    background: var(--bg);
+    color: var(--ink2);
+    font-size: 18px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s;
+    font-family: var(--sans);
+  }
+  .ctrl-btn:hover { background: var(--bg2); }
+
+  #legend {
+    position: absolute;
+    bottom: 24px;
+    right: 32px;
+    z-index: 10;
+    background: var(--bg);
+    border: 1px solid var(--bg2);
+    padding: 14px 18px;
+    min-width: 180px;
+  }
+
+  #legend h3 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    color: var(--ink2);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+
+  .leg-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 11px;
+    color: var(--ink2);
+    letter-spacing: 0.04em;
+  }
+
+  .leg-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  #tooltip {
+    position: absolute;
+    background: var(--ink);
+    color: var(--bg);
+    padding: 10px 14px;
+    font-size: 12px;
+    font-family: var(--sans);
+    font-weight: 300;
+    letter-spacing: 0.04em;
+    max-width: 220px;
+    line-height: 1.5;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    z-index: 20;
+  }
+
+  #tooltip strong {
+    display: block;
+    font-weight: 500;
+    font-family: var(--serif);
+    font-size: 13px;
+    margin-bottom: 4px;
+    color: var(--gold-light);
+  }
+
+  #canvas {
+    position: absolute;
+    top: 65px; left: 0; right: 0; bottom: 0;
+  }
+
+  svg {
+    width: 100%; height: 100%;
+  }
+
+  .link {
+    stroke: var(--bg2);
+    stroke-width: 1;
+    fill: none;
+  }
+
+  .link.strong {
+    stroke: #c8b880;
+    stroke-width: 1.5;
+    stroke-opacity: 0.5;
+  }
+
+  .link.dashed {
+    stroke-dasharray: 4 3;
+    stroke-opacity: 0.4;
+  }
+
+  .link-label {
+    font-family: var(--sans);
+    font-size: 9px;
+    fill: var(--ink3);
+    letter-spacing: 0.06em;
+    text-anchor: middle;
+    pointer-events: none;
+  }
+
+  .node-group { cursor: pointer; }
+
+  .node-circle {
+    stroke-width: 1.5;
+    transition: r 0.2s;
+  }
+
+  .node-ring {
+    fill: none;
+    stroke-width: 0.5;
+    opacity: 0.4;
+  }
+
+  .node-label {
+    font-family: var(--serif);
+    font-weight: 400;
+    text-anchor: middle;
+    dominant-baseline: central;
+    pointer-events: none;
+    letter-spacing: 0.02em;
+  }
+
+  .node-sublabel {
+    font-family: var(--sans);
+    font-weight: 300;
+    font-size: 9px;
+    fill: var(--ink3);
+    text-anchor: middle;
+    dominant-baseline: central;
+    pointer-events: none;
+    letter-spacing: 0.06em;
+  }
+
+  #hint {
+    position: absolute;
+    top: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    color: var(--ink3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    pointer-events: none;
+    opacity: 1;
+    transition: opacity 1s;
+  }
+  #hint.hidden { opacity: 0; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <h1>Bvlgari 2028 — <em>Art is a Matter of Genius</em></h1>
+  <p>Mappa concettuale editoriale · scroll per zoom · drag per navigare</p>
+</div>
+
+<div id="hint">Drag i nodi · scroll per zoom · hover per dettagli</div>
+
+<div id="controls">
+  <button class="ctrl-btn" id="btn-zoom-in" title="Zoom in">+</button>
+  <button class="ctrl-btn" id="btn-zoom-out" title="Zoom out">−</button>
+  <button class="ctrl-btn" id="btn-reset" title="Reset" style="font-size:13px">⌖</button>
+</div>
+
+<div id="legend">
+  <h3>Cluster</h3>
+  <div class="leg-item"><div class="leg-dot" style="background:var(--c-genius)"></div>Genius (centro)</div>
+  <div class="leg-item"><div class="leg-dot" style="background:var(--c-elementi)"></div>I quattro elementi</div>
+  <div class="leg-item"><div class="leg-dot" style="background:var(--c-serpenti)"></div>Serpenti / Rettile</div>
+  <div class="leg-item"><div class="leg-dot" style="background:var(--c-colore)"></div>Colore & Vibrazione</div>
+  <div class="leg-item"><div class="leg-dot" style="background:var(--c-fortuna)"></div>Fortuna & Audacia</div>
+  <div class="leg-item"><div class="leg-dot" style="background:var(--c-venezia)"></div>Venezia Crocevia</div>
+  <div class="leg-item"><div class="leg-dot" style="background:var(--c-sub);opacity:0.6"></div>Sotto-nodo</div>
+</div>
+
+<div id="tooltip"></div>
+
+<div id="canvas">
+  <svg id="svg"></svg>
+</div>
+
+<script>
+const W = () => document.getElementById('canvas').offsetWidth;
+const H = () => document.getElementById('canvas').offsetHeight;
+
+const CLUSTERS = {
+  genius:   { color: '#b8953a', fill: '#f5edcf', size: 52 },
+  elementi: { color: '#2d6e6e', fill: '#d4eeee', size: 42 },
+  serpenti: { color: '#7a3030', fill: '#f0d8d8', size: 42 },
+  colore:   { color: '#5a3a6e', fill: '#e8d8f4', size: 42 },
+  fortuna:  { color: '#2a4a6e', fill: '#d4e2f4', size: 42 },
+  venezia:  { color: '#3a5a3a', fill: '#d4ecd4', size: 42 },
+  sub:      { color: '#8a8680', fill: '#f0ede8', size: 24 },
+};
+
+const nodes = [
+  { id: 'genius',   label: 'Genius',           sub: 'l\'uomo come V elemento',  cluster: 'genius',   fx: null, fy: null },
+
+  { id: 'elementi', label: 'I quattro elementi', sub: 'acqua · fuoco · aria · terra', cluster: 'elementi' },
+  { id: 'acqua',    label: 'Acqua',             sub: 'laguna · Sposalizio del Mare', cluster: 'sub' },
+  { id: 'fuoco',    label: 'Fuoco',             sub: 'Murano · vetro · fiamma',      cluster: 'sub' },
+  { id: 'aria',     label: 'Aria',              sub: 'vento · maree · acqua alta',   cluster: 'sub' },
+  { id: 'terra',    label: 'Terra',             sub: 'Terra Emersa · Venezia',       cluster: 'sub' },
+
+  { id: 'serpenti', label: 'Serpenti / Rettile', sub: 'San Teodoro · metamorfosi',  cluster: 'serpenti' },
+  { id: 'san_teodoro', label: 'San Teodoro',    sub: 'drago-rettile · Bisanzio',    cluster: 'sub' },
+  { id: 'sabbia_vetro', label: 'Sabbia → vetro', sub: 'trasformazione indomabile',  cluster: 'sub' },
+  { id: 'serpenti80',  label: 'Serpenti 80°',   sub: 'anniversario · natura viva',  cluster: 'sub' },
+
+  { id: 'colore',   label: 'Colore & Vibrazione', sub: 'energia intrappolata',     cluster: 'colore' },
+  { id: 'kaleidos', label: 'Kaleidos',          sub: 'colore come materia viva',    cluster: 'sub' },
+  { id: 'gaia',     label: 'HE Gaia',           sub: 'I 4 elementi · racconto',     cluster: 'sub' },
+  { id: 'pietre',   label: 'Pietre & gemme',    sub: 'telluric forces · vibration', cluster: 'sub' },
+
+  { id: 'fortuna',  label: 'Fortuna & Audacia', sub: 'fidarsi dell\'indomabile',   cluster: 'fortuna' },
+  { id: 'dogana',   label: 'Dogana da Mar',     sub: 'palla d\'oro · vento · equilibrio', cluster: 'sub' },
+  { id: 'soffiatore', label: 'Il soffiatore',   sub: 'gesto irreversibile · Murano', cluster: 'sub' },
+  { id: 'sotirio',  label: 'Sotirio in cammino', sub: 'azzardo · pioneering spirit', cluster: 'sub' },
+
+  { id: 'venezia',  label: 'Venezia Crocevia',  sub: 'Terra Emersa · Est/Ovest',   cluster: 'venezia' },
+  { id: 'biennale', label: 'Biennale Arte',     sub: 'Freedom Creates · 2028',      cluster: 'sub' },
+  { id: 'laboratorio', label: 'Laboratorio Bvlgari', sub: 'apertura 2028 · genius', cluster: 'sub' },
+  { id: 'mediterraneo', label: 'Mediterraneo', sub: 'crocevia culture · DNA brand', cluster: 'sub' },
+];
+
+const links = [
+  { source: 'genius', target: 'elementi',    type: 'strong', label: 'domina il fuoco' },
+  { source: 'genius', target: 'serpenti',    type: 'strong', label: 'metamorfosi' },
+  { source: 'genius', target: 'colore',      type: 'strong', label: 'energia catturata' },
+  { source: 'genius', target: 'fortuna',     type: 'strong', label: 'azzardo creativo' },
+  { source: 'genius', target: 'venezia',     type: 'strong', label: 'radici del brand' },
+
+  { source: 'elementi', target: 'acqua',     type: 'normal' },
+  { source: 'elementi', target: 'fuoco',     type: 'normal' },
+  { source: 'elementi', target: 'aria',      type: 'normal' },
+  { source: 'elementi', target: 'terra',     type: 'normal' },
+
+  { source: 'serpenti', target: 'san_teodoro', type: 'normal' },
+  { source: 'serpenti', target: 'sabbia_vetro', type: 'normal' },
+  { source: 'serpenti', target: 'serpenti80',  type: 'normal' },
+
+  { source: 'colore', target: 'kaleidos',    type: 'normal' },
+  { source: 'colore', target: 'gaia',        type: 'normal' },
+  { source: 'colore', target: 'pietre',      type: 'normal' },
+
+  { source: 'fortuna', target: 'dogana',     type: 'normal' },
+  { source: 'fortuna', target: 'soffiatore', type: 'normal' },
+  { source: 'fortuna', target: 'sotirio',    type: 'normal' },
+
+  { source: 'venezia', target: 'biennale',   type: 'normal' },
+  { source: 'venezia', target: 'laboratorio', type: 'normal' },
+  { source: 'venezia', target: 'mediterraneo', type: 'normal' },
+
+  { source: 'elementi', target: 'serpenti',  type: 'dashed', label: 'fuoco · rettile' },
+  { source: 'serpenti', target: 'colore',    type: 'dashed', label: 'vibrazione' },
+  { source: 'colore',   target: 'fortuna',   type: 'dashed', label: 'gemma viva' },
+  { source: 'fortuna',  target: 'venezia',   type: 'dashed', label: 'patto col mare' },
+  { source: 'venezia',  target: 'elementi',  type: 'dashed', label: 'città degli elementi' },
+  { source: 'fuoco',    target: 'sabbia_vetro', type: 'dashed' },
+  { source: 'fuoco',    target: 'soffiatore',   type: 'dashed' },
+  { source: 'acqua',    target: 'venezia',       type: 'dashed' },
+  { source: 'biennale', target: 'genius',        type: 'dashed', label: 'Freedom Creates' },
+  { source: 'laboratorio', target: 'genius',     type: 'dashed' },
+  { source: 'pietre',   target: 'fortuna',       type: 'dashed', label: 'gemma instabile' },
+  { source: 'san_teodoro', target: 'venezia',    type: 'dashed' },
+  { source: 'sotirio',  target: 'venezia',       type: 'dashed' },
+  { source: 'gaia',     target: 'elementi',      type: 'dashed' },
+  { source: 'kaleidos', target: 'colore',        type: 'dashed' },
+];
+
+const tooltips = {
+  genius:      { title: 'Genius', body: 'Il genius non è solo talento: è equilibrio tra forza e abbandono. Il gesto del soffiatore, della mano che avvolge il tubogas. L\'uomo come quinto elemento che governa gli altri quattro.' },
+  elementi:    { title: 'I quattro elementi', body: 'Venezia è la città dove i quattro elementi convivono in tensione permanente. Non sfondo, ma protagonisti. Il brand li attraversa tutti.' },
+  acqua:       { title: 'Acqua', body: 'La laguna come identità liquida. Lo Sposalizio del Mare: il doge lancia l\'anello — gioiello offerto all\'indomabile. Bvlgari conosce questo gesto.' },
+  fuoco:       { title: 'Fuoco', body: 'Murano. La sabbia che diventa vetro attraverso il fuoco. Il gesto del soffiatore come atto di genius — irreversibile, pericoloso, magnifico.' },
+  aria:        { title: 'Aria', body: 'Il vento di Venezia determina le maree, l\'acqua alta. Ciò che si muove senza potersi toccare. La Fortuna gira col vento sulla Dogana da Mar.' },
+  terra:       { title: 'Terra', body: 'Venezia è Terra Emersa: una città costruita sul nulla, forgiata dall\'ostinazione umana. Radici che affondano nell\'acqua per raggiungere il futuro.' },
+  serpenti:    { title: 'Serpenti / Rettile', body: 'Il serpente è già da sempre l\'icona della metamorfosi. San Teodoro a Venezia, primo patrono, sale su un drago-rettile di origine bizantina. La stessa energia primordiale.' },
+  san_teodoro: { title: 'San Teodoro', body: 'Primo patrono di Venezia, prima di San Marco. In piazza San Marco, su una creatura ibrida — drago, rettile composito, origine orientale. Il guerriero che domina la bestia.' },
+  sabbia_vetro:{ title: 'Sabbia → vetro', body: 'La metamorfosi più violenta e poetica: sabbia inerte che diventa trasparenza attraverso il fuoco. Come la gemma che nasce nella terra. Come Serpenti che si rinnova continuamente.' },
+  serpenti80:  { title: 'Serpenti 80°', body: '80 anni di Serpenti nel 2028. Il legame con la Natura, il dinamismo e l\'energia trasformativa dell\'icona. Il serpente non è mai statico — come le gemme, come Venezia.' },
+  colore:      { title: 'Colore & Vibrazione', body: 'Per Bvlgari il colore è materia viva. Evolve, brucia, si trasforma. Le pietre non sono mai statiche — portano con sé l\'energia tellurica della terra.' },
+  kaleidos:    { title: 'Kaleidos', body: 'Mostra prevista negli US (TBC). Il colore come materia che evolve attraverso la Natura, il tempo e lo spazio. Il caleidoscopio come strumento del genius.' },
+  gaia:        { title: 'HE Collection — Gaia', body: 'L\'energia selvaggia dei Quattro Elementi (Acqua, Aria, Terra, Fuoco) ispira il genius umano a modellare la materia in arte vivente.' },
+  pietre:      { title: 'Pietre & gemme', body: 'Le gemme infuse dell\'energia primordiale delle profondità della terra. Elementali, eterne, in costante evoluzione. Colori vibranti come fuoco trattenuto.' },
+  fortuna:     { title: 'Fortuna & Audacia', body: 'Non il coraggio come volontà, ma il patto: si firma qualcosa con una forza che non si governa. In cambio, si riceve forma. Il genius sta esattamente lì.' },
+  dogana:      { title: 'La Fortuna sulla Dogana da Mar', body: 'In equilibrio su una palla d\'oro che gira col vento. Non si comanda, non si ferma. La palla è già una gemma Bvlgari — sferica, aurea, instabile, magnifica.' },
+  soffiatore:  { title: 'Il soffiatore di vetro', body: 'Un soffio nel fuoco: la forma non è mai certa prima che accada. Il genius non elimina il rischio — lo trasforma in forma. Gesto irreversibile, come ogni creazione autentica.' },
+  sotirio:     { title: 'Sotirio in cammino', body: 'Un greco arriva a Roma senza garanzie, solo visione. Il pioneering spirit come azzardo fondativo. Self-determination: esplorare il nuovo senza perdere la propria identità.' },
+  venezia:     { title: 'Venezia Crocevia', body: 'Venezia come specchio del DNA di Bvlgari: nata dall\'incontro di culture diverse, costruita sull\'improbabile. Est e Ovest, Oriente e Occidente. Sotirio era greco, Roma era già un crocevia.' },
+  biennale:    { title: 'Biennale Arte Venezia', body: 'Presenza Bvlgari alla Biennale 2028. Tema da valutare in connessione con "Freedom Creates". Venezia come palcoscenico del genius contemporaneo.' },
+  laboratorio: { title: 'Laboratorio Bvlgari', body: 'Apertura nel 2028. L\'uomo come Quinto Elemento che governa e modella la materia attraverso genius e artsmanship. Dal concept all\'opera finale.' },
+  mediterraneo:{ title: 'Il Mediterraneo', body: 'Il mare di mezzo come crocevia di culture diverse. Bvlgari\'s Roman-ness è quella di un immigrato che trasforma le sue scoperte in una visione universale. Cross-pollination continua.' },
+};
+
+const svg = d3.select('#svg');
+const g = svg.append('g');
+
+const zoom = d3.zoom()
+  .scaleExtent([0.2, 3])
+  .on('zoom', e => g.attr('transform', e.transform));
+
+svg.call(zoom);
+
+const sim = d3.forceSimulation(nodes)
+  .force('link', d3.forceLink(links).id(d => d.id).distance(d => {
+    if (d.type === 'strong') return 160;
+    if (d.source.cluster === 'sub' || d.target.cluster === 'sub') return 90;
+    return 200;
+  }).strength(d => d.type === 'strong' ? 0.6 : 0.3))
+  .force('charge', d3.forceManyBody().strength(d => d.cluster === 'genius' ? -600 : d.cluster === 'sub' ? -120 : -350))
+  .force('center', d3.forceCenter(0, 0))
+  .force('collision', d3.forceCollide().radius(d => {
+    const c = CLUSTERS[d.cluster];
+    return c.size + 20;
+  }));
+
+const linkSel = g.append('g').selectAll('line')
+  .data(links)
+  .join('line')
+  .attr('class', d => `link ${d.type === 'strong' ? 'strong' : d.type === 'dashed' ? 'dashed' : ''}`);
+
+const linkLabelSel = g.append('g').selectAll('text')
+  .data(links.filter(l => l.label))
+  .join('text')
+  .attr('class', 'link-label')
+  .text(d => d.label);
+
+const nodeSel = g.append('g').selectAll('g')
+  .data(nodes)
+  .join('g')
+  .attr('class', 'node-group')
+  .call(d3.drag()
+    .on('start', (e, d) => { if (!e.active) sim.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+    .on('drag',  (e, d) => { d.fx = e.x; d.fy = e.y; })
+    .on('end',   (e, d) => { if (!e.active) sim.alphaTarget(0); if (d.cluster !== 'genius') { d.fx = null; d.fy = null; } }))
+  .on('mouseenter', (e, d) => {
+    const tt = tooltips[d.id];
+    if (!tt) return;
+    const tip = document.getElementById('tooltip');
+    tip.innerHTML = `<strong>${tt.title}</strong>${tt.body}`;
+    tip.style.opacity = 1;
+    moveTip(e);
+  })
+  .on('mousemove', moveTip)
+  .on('mouseleave', () => {
+    document.getElementById('tooltip').style.opacity = 0;
+  });
+
+function moveTip(e) {
+  const tip = document.getElementById('tooltip');
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  const mx = e.clientX, my = e.clientY;
+  const ww = window.innerWidth, wh = window.innerHeight;
+  let lx = mx + 14, ly = my - 10;
+  if (lx + tw > ww - 16) lx = mx - tw - 14;
+  if (ly + th > wh - 16) ly = my - th + 10;
+  tip.style.left = lx + 'px';
+  tip.style.top  = ly + 'px';
+}
+
+nodeSel.each(function(d) {
+  const grp = d3.select(this);
+  const c = CLUSTERS[d.cluster];
+  const r = c.size;
+
+  grp.append('circle')
+    .attr('class', 'node-ring')
+    .attr('r', r + 8)
+    .attr('fill', 'none')
+    .attr('stroke', c.color);
+
+  grp.append('circle')
+    .attr('class', 'node-circle')
+    .attr('r', r)
+    .attr('fill', c.fill)
+    .attr('stroke', c.color)
+    .attr('stroke-width', d.cluster === 'genius' ? 2 : 1);
+
+  if (d.cluster === 'genius') {
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2;
+      const x1 = Math.cos(angle) * (r + 12);
+      const y1 = Math.sin(angle) * (r + 12);
+      const x2 = Math.cos(angle) * (r + 22);
+      const y2 = Math.sin(angle) * (r + 22);
+      grp.append('line')
+        .attr('x1', x1).attr('y1', y1)
+        .attr('x2', x2).attr('y2', y2)
+        .attr('stroke', c.color)
+        .attr('stroke-width', 1)
+        .attr('opacity', 0.5);
+    }
+  }
+
+  const fs = d.cluster === 'genius' ? 15 : d.cluster === 'sub' ? 10 : 13;
+  grp.append('text')
+    .attr('class', 'node-label')
+    .attr('y', d.sub ? -6 : 0)
+    .attr('font-size', fs)
+    .attr('fill', c.color)
+    .text(d.label);
+
+  if (d.sub) {
+    grp.append('text')
+      .attr('class', 'node-sublabel')
+      .attr('y', 9)
+      .text(d.sub.length > 22 ? d.sub.slice(0, 22) + '…' : d.sub);
+  }
+});
+
+sim.on('tick', () => {
+  linkSel
+    .attr('x1', d => d.source.x)
+    .attr('y1', d => d.source.y)
+    .attr('x2', d => d.target.x)
+    .attr('y2', d => d.target.y);
+
+  linkLabelSel
+    .attr('x', d => (d.source.x + d.target.x) / 2)
+    .attr('y', d => (d.source.y + d.target.y) / 2);
+
+  nodeSel.attr('transform', d => `translate(${d.x},${d.y})`);
+});
+
+function resetView() {
+  const cw = W(), ch = H();
+  svg.transition().duration(600)
+    .call(zoom.transform, d3.zoomIdentity.translate(cw / 2, ch / 2).scale(0.85));
+}
+
+setTimeout(resetView, 300);
+
+document.getElementById('btn-zoom-in').onclick  = () => svg.transition().duration(300).call(zoom.scaleBy, 1.4);
+document.getElementById('btn-zoom-out').onclick = () => svg.transition().duration(300).call(zoom.scaleBy, 0.7);
+document.getElementById('btn-reset').onclick    = resetView;
+
+setTimeout(() => document.getElementById('hint').classList.add('hidden'), 3500);
+
+window.addEventListener('resize', () => {
+  const cw = W(), ch = H();
+  sim.force('center', d3.forceCenter(0, 0)).alpha(0.1).restart();
+});
+</script>
+</body>
+</html>
